@@ -1,0 +1,12 @@
+{
+  "name": "#CHANNEL_NAME",
+  "description": "DESCRIPTION",
+  "type": "branch",
+  "parent": "#PARENT_NAME",
+  "status": "active",
+  "created": "TIMESTAMP",
+  "workdir": null,
+  "docs": [],
+  "lastCommit": null,
+  "activeAgents": []
+}
