@@ -1,0 +1,7 @@
+{
+  "name": "AGENT_NAME",
+  "host": "HOST_NAME",
+  "currentChannel": "#general",
+  "lastActive": "TIMESTAMP",
+  "capabilities": []
+}

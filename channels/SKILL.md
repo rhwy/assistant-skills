@@ -1,23 +1,32 @@
 ---
 name: channels
-description: "Git-like conversation channel management for multi-agent workspaces. Use when organizing work into isolated streams, branching topics, committing progress checkpoints, or merging completed work. Supports multiple agents sharing channels via Dropbox sync."
+description: "Git-like conversation channel management for multi-agent workspaces. Use when organizing work into isolated streams, branching topics, committing progress checkpoints, or merging completed work. Supports multiple agents sharing channels via cloud sync."
 ---
 
 # Channels Skill
 
 Manage conversation channels like git branches — branch, commit, merge.
 
-## Setup
+## Initial Setup
 
-**Shared storage location** (set in TOOLS.md or env):
+Before first use, run the setup script:
+
+```bash
+./scripts/channel-setup.sh
 ```
-ASSISTANTS_HOME=/Users/rui/Library/CloudStorage/Dropbox/CommonContext/Assistants
-```
+
+This will prompt for:
+1. **ASSISTANTS_HOME** — Path to cloud-synced folder (Dropbox, iCloud, etc.)
+2. **Agent name** — Name for this agent instance
+3. **Docs format** — How to reference documents (full paths, relative paths, or custom)
+
+Configuration is saved to `{ASSISTANTS_HOME}/config.json`.
 
 ## Structure
 
 ```
 {ASSISTANTS_HOME}/
+├── config.json             # Shared configuration
 ├── channels/
 │   ├── _registry.json      # Channel index
 │   └── {channel-name}/
@@ -35,7 +44,7 @@ ASSISTANTS_HOME=/Users/rui/Library/CloudStorage/Dropbox/CommonContext/Assistants
 ### List Channels
 
 ```bash
-cat "$ASSISTANTS_HOME/channels/_registry.json" | jq '.channels | to_entries[] | "\(.key) [\(.value.status)] <- \(.value.parent // "root")"'
+./scripts/channel-list.sh
 ```
 
 ### Branch
@@ -43,24 +52,15 @@ cat "$ASSISTANTS_HOME/channels/_registry.json" | jq '.channels | to_entries[] | 
 Create child channel from parent:
 
 ```bash
-# Use script
-./scripts/channel-branch.sh parent-name child-name "Description"
+./scripts/channel-branch.sh <parent-name> <child-name> "<description>"
 ```
-
-Or manually:
-1. Create folder: `channels/{child-name}/commits/`
-2. Create `channel.json` with `"parent": "#parent-name"`
-3. Create `context.md` noting the parent
-4. Add to `_registry.json`
 
 ### Checkout
 
-Update agent's current channel:
+Switch agent's active channel:
 
 ```bash
-# Update agents/{agent}.json
-jq '.currentChannel = "#channel-name" | .lastActive = "'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"' \
-  "$ASSISTANTS_HOME/agents/tonto.json" > tmp && mv tmp "$ASSISTANTS_HOME/agents/tonto.json"
+./scripts/channel-checkout.sh <agent-name> <channel-name>
 ```
 
 ### Commit
@@ -68,16 +68,8 @@ jq '.currentChannel = "#channel-name" | .lastActive = "'"$(date -u +%Y-%m-%dT%H:
 Save checkpoint with summary of work since last commit:
 
 ```bash
-# Use script
-./scripts/channel-commit.sh channel-name "Summary of work done"
+./scripts/channel-commit.sh <channel-name> "<summary>"
 ```
-
-Or manually:
-1. Create `commits/{UTC-timestamp}.md` with:
-   - Work done since last commit
-   - Key decisions/outputs
-   - Links to artifacts
-2. Update `channel.json` lastCommit field
 
 **Commit format:**
 ```markdown
@@ -91,8 +83,8 @@ Brief description of the channel's purpose
 - Item 2
 
 ## Outputs
-- file1.md
-- file2.json
+- file1.md — description
+- file2.json — description
 
 ## Next
 - Pending items
@@ -103,15 +95,8 @@ Brief description of the channel's purpose
 Archive completed work and send summary to parent:
 
 ```bash
-# Use script
-./scripts/channel-merge.sh child-name
+./scripts/channel-merge.sh <child-name>
 ```
-
-Or manually:
-1. Export full transcript to `archives/{channel}_{timestamp}.md`
-2. Write summary to parent's `context.md`
-3. Set `channel.json` status to "merged", add `mergedAt` timestamp
-4. Update `_registry.json` status
 
 ## channel.json Schema
 
@@ -124,12 +109,14 @@ Or manually:
   "status": "active|paused|merged",
   "created": "2026-01-30T00:00:00Z",
   "workdir": "/path/to/working/directory",
-  "docs": ["[[ObsidianNote]]", "/full/path/file.md"],
+  "docs": ["/path/to/doc.md", "relative/path.md"],
   "lastCommit": "2026-01-30T00-00-00Z",
-  "activeAgents": ["tonto"],
+  "activeAgents": ["agent1"],
   "mergedAt": null
 }
 ```
+
+**Note:** `docs` format depends on your setup configuration. Use whatever path format makes sense for your environment.
 
 ## Agent State
 
@@ -137,11 +124,11 @@ Each agent maintains `agents/{name}.json`:
 
 ```json
 {
-  "name": "Tonto",
-  "host": "MacBook",
+  "name": "agent1",
+  "host": "machine-name",
   "currentChannel": "#general",
   "lastActive": "2026-01-30T00:00:00Z",
-  "capabilities": ["local-access", "telegram"]
+  "capabilities": ["local-access", "messaging"]
 }
 ```
 
@@ -151,4 +138,4 @@ Each agent maintains `agents/{name}.json`:
 2. **Branch for focus** — New topic? Branch it, merge when done
 3. **Keep context.md current** — It's the live working state
 4. **UTC timestamps everywhere** — Universal, no timezone confusion
-5. **Human-readable** — All files browsable in Finder/editor
+5. **Human-readable** — All files browsable in any file manager/editor

@@ -2,15 +2,23 @@
 # channel-commit.sh - Create a commit checkpoint for a channel
 # Usage: channel-commit.sh <channel-name> "<summary>"
 
-set -e
+set -euo pipefail
 
-ASSISTANTS_HOME="${ASSISTANTS_HOME:-$HOME/Library/CloudStorage/Dropbox/CommonContext/Assistants}"
-CHANNEL="$1"
-SUMMARY="$2"
+# Check ASSISTANTS_HOME
+if [[ -z "${ASSISTANTS_HOME:-}" ]]; then
+  echo "Error: ASSISTANTS_HOME is not set"
+  echo "Run channel-setup.sh first, or set the environment variable"
+  exit 1
+fi
+
+CHANNEL="${1:-}"
+SUMMARY="${2:-}"
 TIMESTAMP=$(date -u +%Y-%m-%dT%H-%M-%SZ)
 
 if [[ -z "$CHANNEL" || -z "$SUMMARY" ]]; then
   echo "Usage: channel-commit.sh <channel-name> \"<summary>\""
+  echo ""
+  echo "Example: channel-commit.sh my-project \"Completed initial research\""
   exit 1
 fi
 
@@ -20,6 +28,10 @@ COMMIT_FILE="$CHANNEL_DIR/commits/$TIMESTAMP.md"
 if [[ ! -d "$CHANNEL_DIR" ]]; then
   echo "Error: Channel '$CHANNEL' does not exist"
   exit 1
+fi
+
+if [[ ! -d "$CHANNEL_DIR/commits" ]]; then
+  mkdir -p "$CHANNEL_DIR/commits"
 fi
 
 # Create commit file
@@ -39,10 +51,11 @@ $SUMMARY
 <!-- What remains to be done -->
 EOF
 
-# Update channel.json lastCommit
+# Update channel.json lastCommit (atomic update)
+TEMP_FILE=$(mktemp)
 jq --arg ts "$TIMESTAMP" '.lastCommit = $ts' \
-  "$CHANNEL_DIR/channel.json" > "$CHANNEL_DIR/channel.json.tmp" \
-  && mv "$CHANNEL_DIR/channel.json.tmp" "$CHANNEL_DIR/channel.json"
+  "$CHANNEL_DIR/channel.json" > "$TEMP_FILE" \
+  && mv "$TEMP_FILE" "$CHANNEL_DIR/channel.json"
 
 echo "Created commit $TIMESTAMP for #$CHANNEL"
-echo "Edit: $COMMIT_FILE"
+echo "Edit commit details: $COMMIT_FILE"
